@@ -7,18 +7,27 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.ArrayDeque
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+/**
+ * Тонкий клиент: сервер — источник истины. ViewModel только отображает ответы backend
+ * и заменяет локальные списки целиком («replace-on-change»), без фильтрации и слияния.
+ */
+class AppViewModel(
+    app: Application,
+    private val backend: Backend = RemoteBackend(ApiConfig.baseUrl),
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : AndroidViewModel(app) {
+    /** Конструктор по умолчанию для фабрики ViewModel из Compose. */
+    constructor(app: Application) : this(app, RemoteBackend(ApiConfig.baseUrl), Dispatchers.IO)
+
     private val session = SessionStore(app)
-    private val backend: Backend = if (ApiConfig.useRemote) {
-        RemoteBackend(ApiConfig.baseUrl, session.token)
-    } else {
-        FakeBackend()
-    }
     private val stack = ArrayDeque<Screen>()
+    private var feedLat: Double? = null
+    private var feedLon: Double? = null
 
     var screen by mutableStateOf(Screen.Auth)
         private set
@@ -26,7 +35,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var feed by mutableStateOf<List<Person>>(emptyList())
         private set
-    var feedNext by mutableStateOf<Int?>(null)
+    /** Курсор следующей страницы ленты; null — весь список уже загружен. */
+    var feedCursor by mutableStateOf<Int?>(null)
         private set
     var profile by mutableStateOf<Person?>(null)
         private set
@@ -35,6 +45,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var chatId by mutableStateOf<String?>(null)
         private set
     var messages by mutableStateOf<List<Message>>(emptyList())
+        private set
+    /** Курсор для загрузки более старых сообщений; null — это самое начало диалога. */
+    var msgCursor by mutableStateOf<Int?>(null)
         private set
     var sheet by mutableStateOf<Sheet?>(null)
         private set
@@ -46,16 +59,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var restoring by mutableStateOf(false)
         private set
-    var awaitingCode by mutableStateOf(false)
-        private set
-
-    private var hereLat = Double.NaN
-    private var hereLon = Double.NaN
-    private var pendingEmail = ""
-    private var pendingPassword = ""
 
     init {
-        if (ApiConfig.useRemote && session.token != null) restore()
+        val token = session.token
+        if (token != null) {
+            (backend as? RemoteBackend)?.let { it.setToken(token) }
+            restore()
+        }
     }
 
     val showBack: Boolean
@@ -95,6 +105,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun tabSearch() = root(Screen.Home)
     fun tabChats() = root(Screen.Chats)
     fun tabMe() = root(Screen.Me)
+
     fun openBlocked() {
         go(Screen.Blocked)
         refresh()
@@ -106,15 +117,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun login(email: String, password: String) = auth { backend.login(email, password) }
 
+    /** Сервер хранит состояние регистрации; клиент лишь передаёт введённые данные и код. */
     fun register(email: String, password: String) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.beginRegistration(email, password) }
-                pendingEmail = email.trim()
-                pendingPassword = password
-                awaitingCode = true
+                withContext(io) { backend.register(email, password) }
+                notify("Введите код подтверждения")
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось начать регистрацию")
             } finally {
@@ -123,17 +133,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun confirmCode(code: String) {
+    fun confirmCode(email: String, password: String, code: String) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try {
-                val person = withContext(Dispatchers.IO) {
-                    val result = backend.confirmRegistration(pendingEmail, pendingPassword, code.trim())
-                    if (ApiConfig.useRemote) session.token = result.token
+                val person = withContext(io) {
+                    val result = backend.confirmRegistration(email, password, code.trim())
+                    session.token = result.token
                     backend.me()
                 }
-                awaitingCode = false
                 me = person
                 stack.clear()
                 screen = Screen.Home
@@ -145,18 +154,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cancelCode() {
-        awaitingCode = false
-    }
-
     private fun restore() {
         restoring = true
         viewModelScope.launch {
             try {
-                me = withContext(Dispatchers.IO) { backend.me() }
+                me = withContext(io) { backend.me() }
                 screen = Screen.Home
             } catch (error: ApiException) {
-                if (error.message == "Нужно войти") {
+                if (error.code == 401) {
                     session.clear()
                     (backend as? RemoteBackend)?.forget()
                 } else {
@@ -173,9 +178,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             try {
-                val person = withContext(Dispatchers.IO) {
+                val person = withContext(io) {
                     val result = call()
-                    if (ApiConfig.useRemote) session.token = result.token
+                    session.token = result.token
                     backend.me()
                 }
                 me = person
@@ -194,11 +199,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             try {
-                val page = withContext(Dispatchers.IO) { backend.feed(0, 5, lat, lon) }
-                hereLat = lat
-                hereLon = lon
-                feed = page.items
-                feedNext = page.nextCursor
+                val page = withContext(io) { backend.feed(lat, lon) }
+                feedLat = lat
+                feedLon = lon
+                feed = page.users
+                feedCursor = page.nextCursor
                 go(Screen.Feed)
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось загрузить ленту")
@@ -208,37 +213,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun updateLocation(lat: Double, lon: Double) {
-        if (me == null) return
-        hereLat = lat
-        hereLon = lon
+    /** Загружает следующую страницу ленты и дополняет ей список. */
+    fun loadMoreFeed() {
+        val lat = feedLat ?: return
+        val lon = feedLon ?: return
+        val cursor = feedCursor ?: return
+        if (busy) return
+        busy = true
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.updateLocation(lat, lon) }
-            } catch (_: ApiException) {
+                val page = withContext(io) { backend.feed(lat, lon, cursor) }
+                feed = feed + page.users
+                feedCursor = page.nextCursor
+            } catch (error: ApiException) {
+                notify(error.message ?: "Не удалось загрузить ещё")
+            } finally {
+                busy = false
             }
         }
     }
 
-    fun nextPage() {
-        val cursor = feedNext
-        if (cursor == null) {
-            notify("Больше никого рядом")
-            return
-        }
-        if (hereLat.isNaN() || hereLon.isNaN()) {
-            notify("Сначала нужно определить местоположение")
-            return
-        }
-        val lat = hereLat
-        val lon = hereLon
+    fun updateLocation(lat: Double, lon: Double) {
+        if (me == null) return
         viewModelScope.launch {
             try {
-                val page = withContext(Dispatchers.IO) { backend.feed(cursor, 5, lat, lon) }
-                feed = page.items
-                feedNext = page.nextCursor
-            } catch (error: ApiException) {
-                notify(error.message ?: "Не удалось загрузить ленту")
+                withContext(io) { backend.updateLocation(lat, lon) }
+            } catch (_: ApiException) {
             }
         }
     }
@@ -247,7 +247,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (screen != Screen.Feed) return
         viewModelScope.launch {
             try {
-                profile = withContext(Dispatchers.IO) { backend.user(userId) }
+                profile = withContext(io) { backend.user(userId) }
                 go(Screen.Profile)
             } catch (error: ApiException) {
                 notify(error.message ?: "Профиль недоступен")
@@ -260,12 +260,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (screen != Screen.Profile) return
         viewModelScope.launch {
             try {
-                val opened = withContext(Dispatchers.IO) {
-                    val id = backend.openChat(person.userId)
-                    id to backend.messages(id)
+                val opened = withContext(io) {
+                    val result = backend.openChat(person.userId)
+                    result to backend.messages(result.chatId)
                 }
-                chatId = opened.first
-                messages = opened.second
+                chatId = opened.first.chatId
+                chats = opened.first.chats
+                messages = opened.second.messages
+                msgCursor = opened.second.nextCursor
                 go(Screen.Chat)
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось открыть чат")
@@ -274,20 +276,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openDialog(id: String) {
-        if (chats.isEmpty()) {
-            notify("Список диалогов пуст")
-            return
-        }
         val chat = chats.firstOrNull { it.chatId == id } ?: return
         viewModelScope.launch {
             try {
-                val history = withContext(Dispatchers.IO) { backend.messages(id) }
+                val page = withContext(io) { backend.messages(id) }
                 chatId = id
                 profile = chat.peer
-                messages = history
+                messages = page.messages
+                msgCursor = page.nextCursor
                 go(Screen.Chat)
             } catch (error: ApiException) {
                 notify(error.message ?: "Диалог недоступен")
+            }
+        }
+    }
+
+    /** Загружает более старые сообщения текущего диалога и дополняет ими начало списка. */
+    fun loadOlderMessages() {
+        val id = chatId ?: return
+        val cursor = msgCursor ?: return
+        if (screen != Screen.Chat || busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                val page = withContext(io) { backend.messages(id, cursor) }
+                if (screen != Screen.Chat || chatId != id) return@launch
+                messages = page.messages + messages
+                msgCursor = page.nextCursor
+            } catch (error: ApiException) {
+                notify(error.message ?: "Не удалось загрузить старые сообщения")
+            } finally {
+                busy = false
             }
         }
     }
@@ -296,8 +315,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val id = chatId ?: return
         viewModelScope.launch {
             try {
-                val message = withContext(Dispatchers.IO) { backend.send(id, text) }
-                if (messages.none { it.id == message.id }) messages = messages + message
+                val sent = withContext(io) { backend.send(id, text) }
+                if (messages.none { it.id == sent.message.id }) messages = messages + sent.message
+                chats = sent.chats
             } catch (error: ApiException) {
                 notify(error.message ?: "Сообщение не отправлено")
             }
@@ -310,7 +330,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val after = messages.lastOrNull()?.id ?: 0
         viewModelScope.launch {
             try {
-                val fresh = withContext(Dispatchers.IO) { backend.poll(id, after) }
+                val fresh = withContext(io) { backend.poll(id, after) }
                 if (screen != Screen.Chat || chatId != id || fresh.isEmpty()) return@launch
                 val known = messages.map { it.id }.toSet()
                 val extra = fresh.filter { it.id !in known }
@@ -324,7 +344,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (screen != Screen.Chats || me == null) return
         viewModelScope.launch {
             try {
-                chats = withContext(Dispatchers.IO) { backend.chats() }
+                chats = withContext(io) { backend.chats() }
             } catch (_: ApiException) {
             }
         }
@@ -333,7 +353,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveMe(name: String, age: Int, bio: String) {
         viewModelScope.launch {
             try {
-                me = withContext(Dispatchers.IO) { backend.updateMe(name, age, bio) }
+                me = withContext(io) { backend.updateMe(name, age, bio) }
                 notify("Сохранено")
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось сохранить")
@@ -344,7 +364,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAvatarPreset(id: String) {
         viewModelScope.launch {
             try {
-                me = withContext(Dispatchers.IO) { backend.setAvatarPreset(id) }
+                me = withContext(io) { backend.setAvatarPreset(id) }
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось сменить аватар")
             }
@@ -354,7 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun uploadPhoto(bytes: ByteArray) {
         viewModelScope.launch {
             try {
-                me = withContext(Dispatchers.IO) { backend.uploadAvatar(bytes) }
+                me = withContext(io) { backend.uploadAvatar(bytes) }
                 notify("Фото сохранено")
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось загрузить фото")
@@ -385,7 +405,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val report = sheet as? Sheet.Report ?: return
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.report(report.userId, report.reason, comment) }
+                withContext(io) { backend.report(report.userId, report.reason, comment) }
                 sheet = null
                 notify("Жалоба отправлена")
             } catch (error: ApiException) {
@@ -394,22 +414,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Блокировка: сервер сам возвращает обновлённые списки — клиент их просто заменяет. */
     fun confirmBlock() {
         val confirm = sheet as? Sheet.ConfirmBlock ?: return
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.block(confirm.userId) }
+                val result = withContext(io) { backend.block(confirm.userId) }
                 sheet = null
                 notify("Пользователь заблокирован")
-                feed = feed.filter { it.userId != confirm.userId }
-                chats = chats.filter { it.peer.userId != confirm.userId }
+                chats = result.chats
+                feed = result.feed
+                feedCursor = null
                 if (screen == Screen.Chat && profile?.userId == confirm.userId) {
                     stack.clear()
                     screen = Screen.Chats
                 } else if (screen == Screen.Profile && profile?.userId == confirm.userId) {
                     screen = if (stack.isEmpty()) Screen.Home else stack.removeLast()
                 }
-                refresh()
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось заблокировать")
             }
@@ -419,9 +440,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun unblock(userId: String) {
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.unblock(userId) }
+                val result = withContext(io) {
+                    backend.unblock(userId) to backend.blocked()
+                }
                 notify("Блокировка снята")
-                refresh()
+                chats = result.first.chats
+                feed = result.first.feed
+                feedCursor = null
+                blocked = result.second
             } catch (error: ApiException) {
                 notify(error.message ?: "Не удалось снять блокировку")
             }
@@ -430,7 +456,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout() {
         feed = emptyList()
+        feedCursor = null
+        feedLat = null
+        feedLon = null
         chats = emptyList()
+        messages = emptyList()
+        msgCursor = null
         profile = null
         session.clear()
         me = null
@@ -439,7 +470,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Auth
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { backend.logout() }
+                withContext(io) { backend.logout() }
             } catch (_: ApiException) {
             }
             notify("Вы вышли")
@@ -452,10 +483,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 when (target) {
-                    Screen.Chats -> chats = withContext(Dispatchers.IO) { backend.chats() }
-                    Screen.Me -> me = withContext(Dispatchers.IO) { backend.me() }
-                    Screen.Blocked -> blocked = withContext(Dispatchers.IO) { backend.blocked() }
-                    Screen.Chat -> if (id != null) messages = withContext(Dispatchers.IO) { backend.messages(id) }
+                    Screen.Chats -> chats = withContext(io) { backend.chats() }
+                    Screen.Me -> me = withContext(io) { backend.me() }
+                    Screen.Blocked -> blocked = withContext(io) { backend.blocked() }
+                    Screen.Chat -> if (id != null) {
+                        val page = withContext(io) { backend.messages(id) }
+                        messages = page.messages
+                        msgCursor = page.nextCursor
+                    }
                     else -> Unit
                 }
             } catch (error: ApiException) {

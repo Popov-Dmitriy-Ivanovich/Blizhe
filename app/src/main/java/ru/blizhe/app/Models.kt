@@ -23,11 +23,6 @@ data class Person(
     val online: Boolean = false,
 )
 
-data class FeedPage(
-    val items: List<Person>,
-    val nextCursor: Int?,
-)
-
 data class ChatPreview(
     val chatId: String,
     val peer: Person,
@@ -48,12 +43,29 @@ data class AuthResult(
     val userId: String,
 )
 
-class ApiException(message: String) : Exception(message)
+class ApiException(message: String, val code: Int = 0) : Exception(message)
+
+/** Ответ сервера на блокировку/разблокировку: свежие списки чатов и ленты. */
+data class BlockResult(
+    val chats: List<ChatPreview>,
+    val feed: List<Person>,
+)
+
+/** Страница ленты: люди и курсор следующей страницы (null — больше нет). */
+data class FeedPage(
+    val users: List<Person>,
+    val nextCursor: Int?,
+)
+
+/** Страница сообщений: сообщения и курсор для загрузки более старых (null — это самое начало). */
+data class MessagePage(
+    val messages: List<Message>,
+    val nextCursor: Int?,
+)
 
 /** Адрес сервера на этом компьютере. Телефоны должны быть в той же Wi-Fi сети. */
 object ApiConfig {
-    const val useRemote = true
-    const val baseUrl = "http://192.168.1.150:8765"
+    const val baseUrl = "http://77.233.215.46:8765"
 }
 
 sealed class Sheet {

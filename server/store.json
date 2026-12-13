@@ -13,10 +13,10 @@
       "lat": 55.796,
       "lon": 37.622,
       "look": {
-        "hair": "#C47A2A",
-        "shirt": "#2F6B4F",
-        "bg": "#E7F6EE",
-        "skin": "#F0C2A6"
+        "hair": "#E6B15A",
+        "skin": "#F6C7AE",
+        "shirt": "#F85888",
+        "bg": "#FFD6E8"
       }
     },
     {
@@ -32,10 +32,10 @@
       "lat": 55.82,
       "lon": 37.6,
       "look": {
-        "hair": "#3C2A2A",
-        "shirt": "#7A4EA3",
-        "bg": "#F3E8FF",
-        "skin": "#F3C6AE"
+        "hair": "#E6B15A",
+        "skin": "#F6C7AE",
+        "shirt": "#F85888",
+        "bg": "#FFD6E8"
       }
     },
     {
@@ -51,10 +51,10 @@
       "lat": 55.76,
       "lon": 37.68,
       "look": {
-        "hair": "#3C2A2A",
-        "shirt": "#7A4EA3",
-        "bg": "#F3E8FF",
-        "skin": "#F3C6AE"
+        "hair": "#E6B15A",
+        "skin": "#F6C7AE",
+        "shirt": "#F85888",
+        "bg": "#FFD6E8"
       }
     },
     {
@@ -71,9 +71,9 @@
       "lon": 37.59,
       "look": {
         "hair": "#E6B15A",
+        "skin": "#F6C7AE",
         "shirt": "#F85888",
-        "bg": "#FFD6E8",
-        "skin": "#F6C7AE"
+        "bg": "#FFD6E8"
       }
     },
     {
@@ -90,9 +90,9 @@
       "lon": 37.71,
       "look": {
         "hair": "#E6B15A",
+        "skin": "#F6C7AE",
         "shirt": "#F85888",
-        "bg": "#FFD6E8",
-        "skin": "#F6C7AE"
+        "bg": "#FFD6E8"
       }
     },
     {
@@ -102,96 +102,64 @@
       "salt": "demo-salt",
       "name": "Алекс",
       "age": 22,
-      "bio": "Ищу, с кем выпить кофе после пар.",
+      "bio": "Ищу, с кем выпить кpiveофе после пар.",
       "is_online": true,
       "is_seed": false,
-      "lat": null,
-      "lon": null,
+      "lat": 37.421998333333335,
+      "lon": -122.084,
+      "has_location": true,
       "look": {
         "hair": "#2A2420",
+        "skin": "#E0B089",
         "shirt": "#3E6B8A",
-        "bg": "#E7F0FA",
-        "skin": "#E0B089"
-      },
-      "has_location": false,
-      "avatar_preset": "m1",
-      "has_photo": true,
-      "avatar_rev": 7
+        "bg": "#E7F0FA"
+      }
     },
     {
-      "user_id": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-      "email": "qwerty@mail.com",
-      "password_hash": "20192a22e18c980b307871922d43cc494c161db4982b02557312a140a98d96ac",
-      "salt": "70aa52f7b2a20428",
-      "name": "Свет",
-      "age": 18,
-      "bio": "Ищу друзей.",
-      "is_online": true,
-      "is_seed": false,
-      "lat": null,
-      "lon": null,
-      "look": {
-        "hair": "#A84848",
-        "shirt": "#E07A92",
-        "bg": "#FFF0F4",
-        "skin": "#F6D0C0"
-      },
-      "has_location": false
-    },
-    {
-      "user_id": "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-      "email": "qwerty1@gmail.com",
-      "password_hash": "4751a18ec22c037041124b5f1a482385c91df5bded2c27e8462d2e22e74d1667",
-      "salt": "93e9bf0e6f3c09e9",
-      "name": "qwerty1",
+      "user_id": "53cfcb74-23a5-4f95-b5c1-06e8e94083da",
+      "email": "rep1@example.com",
+      "password_hash": "04731e3f2abb16433f0f82366a47c83e923c109ce04431447bc1ebcefbd2a075",
+      "salt": "aec13c7afe48dd38",
+      "name": "rep1",
       "age": 18,
       "bio": "",
       "is_online": true,
       "is_seed": false,
-      "lat": 55.659804,
-      "lon": 37.6284686,
-      "has_location": true,
+      "lat": null,
+      "lon": null,
+      "has_location": false,
       "look": {
-        "hair": "#A84848",
-        "shirt": "#E07A92",
-        "bg": "#FFF0F4",
-        "skin": "#F6D0C0"
+        "hair": "#E6B15A",
+        "shirt": "#F85888",
+        "bg": "#FFD6E8",
+        "skin": "#F6C7AE"
       }
     },
     {
-      "user_id": "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-      "email": "flex@mail.com",
-      "password_hash": "8ee069539603bd10b7290d784fe4f9840f3cbb69be2d1524e87637ed61cfa6fb",
-      "salt": "de033fb222023cfd",
-      "name": "flex",
-      "age": 20,
-      "bio": "Люблю смотреть кино",
+      "user_id": "2bff0a37-00be-441d-9924-68f6c75272af",
+      "email": "rep2@example.com",
+      "password_hash": "c895368f51686807e8446ee5f9566d58b6b8d7529c967e2d1cf2653a5568c67b",
+      "salt": "1e11962688e5ab7f",
+      "name": "rep2",
+      "age": 18,
+      "bio": "",
       "is_online": true,
       "is_seed": false,
-      "lat": 55.6596999,
-      "lon": 37.6291477,
-      "has_location": true,
+      "lat": null,
+      "lon": null,
+      "has_location": false,
       "look": {
-        "hair": "#A84848",
-        "shirt": "#E07A92",
-        "bg": "#FFF0F4",
-        "skin": "#F6D0C0"
+        "hair": "#3C2A2A",
+        "shirt": "#7A4EA3",
+        "bg": "#F3E8FF",
+        "skin": "#F3C6AE"
       }
     }
   ],
   "sessions": {
-    "k3SRKBn_ueacg8Z-U0ghDpGQ6rVcfn5e": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-    "nEmK3Ph6WBLwZGfgPJeUpZE8eb2dhDl9": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "vMrKw_e8DR7cbcWDqunO6HB_kkXZiw_D": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "hqaQgpdQpwgSpYRtxRc0LexVCYLtg_WW": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "mGT30kPdM8N9Hzbdoqq-a8OTb8PDDjB3": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "jx-d2Lk2XMMbEIODziwyGOchC9YRZpKA": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-    "wpIigtrCa4r20cmpXwF2B_A_VJBnSb0u": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-    "nAL96H4YowFYWtnUOamG4C_ARQVXgejj": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "iq_Iw3GqnCYERSvpxXfFE9NscXs6GHdB": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-    "tdng-MObsYXgQHE-js60gu96OBmR7aQL": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-    "o-EezliRjwDjYs0e8AD8hAmdYPo2MBp6": "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-    "0za8FBxwnXVk59Iu6lenT6KsxvpGt8Vo": "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb"
+    "bvvLGicUFxX-_T31detGyCIJvRghfZ-J": "53cfcb74-23a5-4f95-b5c1-06e8e94083da",
+    "drlmGnBJ1MXkWsqxBJbHq4C_RZkhMsaC": "2bff0a37-00be-441d-9924-68f6c75272af",
+    "BtJzw64NxFY8Ik3NTzzQOjSyf1fwboDk": "a1b2c3d4-e5f6-4789-a012-3456789abcde"
   },
   "chats": [
     {
@@ -206,123 +174,34 @@
           "sender_id": "550e8400-e29b-41d4-a716-446655440000",
           "text": "Привет!",
           "timestamp": "2023-10-25T14:30:00Z",
-          "is_read": false
-        }
-      ]
-    },
-    {
-      "chat_id": "9ef4d8fa-2587-49a6-92bd-dd4c8e6b1aa4",
-      "members": [
-        "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-        "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510"
-      ],
-      "messages": [
+          "is_read": true
+        },
+        {
+          "message_id": 1046,
+          "sender_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+          "text": "dfghjk",
+          "timestamp": "2026-12-13T23:37:46Z",
+          "is_read": true
+        },
+        {
+          "message_id": 1047,
+          "sender_id": "550e8400-e29b-41d4-a716-446655440000",
+          "text": "Я сейчас недалеко, пиши.",
+          "timestamp": "2026-12-13T23:37:47Z",
+          "is_read": true
+        },
         {
           "message_id": 1048,
-          "sender_id": "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510",
-          "text": "привет!!",
-          "timestamp": "2026-12-01T10:34:06Z",
+          "sender_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+          "text": "hi",
+          "timestamp": "2026-12-13T23:58:02Z",
           "is_read": true
         },
         {
           "message_id": 1049,
-          "sender_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-          "text": "hi!!!!!088",
-          "timestamp": "2026-12-01T10:34:38Z",
-          "is_read": true
-        },
-        {
-          "message_id": 1050,
-          "sender_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-          "text": "как дела?",
-          "timestamp": "2026-12-01T11:14:05Z",
-          "is_read": true
-        },
-        {
-          "message_id": 1051,
-          "sender_id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
-          "text": "Пойдем пить кофе",
-          "timestamp": "2026-12-01T11:14:23Z",
-          "is_read": true
-        }
-      ]
-    },
-    {
-      "chat_id": "42ee620d-9e2a-4709-bfee-2a65729d569c",
-      "members": [
-        "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-        "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510"
-      ],
-      "messages": [
-        {
-          "message_id": 1052,
-          "sender_id": "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-          "text": "привет! давай встретимся!",
-          "timestamp": "2026-12-01T12:06:00Z",
-          "is_read": true
-        }
-      ]
-    },
-    {
-      "chat_id": "06a30d3c-9373-4d11-a039-d39768ffe542",
-      "members": [
-        "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-        "a1b2c3d4-e5f6-4789-a012-3456789abcde"
-      ],
-      "messages": [
-        {
-          "message_id": 1053,
-          "sender_id": "9aaec0f5-4e53-473b-a386-3723aae12f5a",
-          "text": "Как дела?",
-          "timestamp": "2026-12-01T12:06:21Z",
-          "is_read": true
-        }
-      ]
-    },
-    {
-      "chat_id": "36bf32ac-804a-4c62-b0b1-fa243a9186ba",
-      "members": [
-        "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-        "9aaec0f5-4e53-473b-a386-3723aae12f5a"
-      ],
-      "messages": [
-        {
-          "message_id": 1054,
-          "sender_id": "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-          "text": "Приветик",
-          "timestamp": "2026-12-01T12:13:31Z",
-          "is_read": true
-        }
-      ]
-    },
-    {
-      "chat_id": "4bc67577-03f9-4d60-a2b3-eaac7070e707",
-      "members": [
-        "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-        "00c4dcd3-0eaa-4990-aa33-41cc7f9d7510"
-      ],
-      "messages": [
-        {
-          "message_id": 1055,
-          "sender_id": "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-          "text": "Прив",
-          "timestamp": "2026-12-01T12:13:38Z",
-          "is_read": true
-        }
-      ]
-    },
-    {
-      "chat_id": "782e8e05-0699-430f-81a9-65641e5b5603",
-      "members": [
-        "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-        "a1b2c3d4-e5f6-4789-a012-3456789abcde"
-      ],
-      "messages": [
-        {
-          "message_id": 1056,
-          "sender_id": "1d6dbc14-0cfa-4e0a-be38-7ffab155ffcb",
-          "text": "Классная автарка",
-          "timestamp": "2026-12-01T12:13:46Z",
+          "sender_id": "550e8400-e29b-41d4-a716-446655440000",
+          "text": "Привет. Как проходит день?",
+          "timestamp": "2026-12-13T23:58:03Z",
           "is_read": true
         }
       ]
@@ -330,6 +209,6 @@
   ],
   "blocks": [],
   "reports": [],
-  "next_message_id": 1057,
-  "pending": {}
+  "pending": {},
+  "next_message_id": 1050
 }
