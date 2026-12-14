@@ -1,0 +1,8 @@
+services:
+  backend:
+    build: ./server
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./server/blizhe.db:/app/blizhe.db
+      - ./server/photos:/app/photos

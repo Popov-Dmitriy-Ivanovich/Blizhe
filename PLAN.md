@@ -55,7 +55,7 @@ Currently, the server requires a manual Python environment setup.
 - **Simplified Deployment:** Enable one-command setup for users.
 
 ### Tasks
-- [ ] Create a `Dockerfile` to package the Python runtime, dependencies, and application code.
-- [ ] Create a `docker-compose.yml` file to orchestrate the server and the database (if using PostgreSQL).
-- [ ] Configure persistent volumes to ensure data survives container restarts.
-- [ ] Implement a health check in the Dockerfile.
+- [x] Create a `Dockerfile` to package the Python runtime, dependencies, and application code. (`server/Dockerfile`, python:3.12-slim)
+- [x] Create a `docker-compose.yml` file to orchestrate the server and the database (if using PostgreSQL). (root `docker-compose.yml`; no DB service needed since SQLite is used)
+- [x] Configure persistent volumes to ensure data survives container restarts. (bind mounts for `server/blizhe.db` and `server/photos/`)
+- [x] Implement a health check in the Dockerfile. (`HEALTHCHECK` hitting `/api/v1/health`)
