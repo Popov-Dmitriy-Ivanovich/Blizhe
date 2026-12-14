@@ -1,38 +1,22 @@
 import pytest
 from fastapi.testclient import TestClient
-import json
 import threading
-from pathlib import Path
 import time
 
-from server.server_v2 import app, DATA, STORE, seed_data, save_data, LOCK, PRESETS
-import server.server_v2 as server_v2
+import server.db as db
+from server.server_v2 import app, PRESETS
 
 client = TestClient(app)
 
 @pytest.fixture(autouse=True)
-def reset_data():
-    # Backup current data
-    if STORE.exists():
-        original_data = json.loads(STORE.read_text(encoding="utf-8"))
-    else:
-        original_data = seed_data()
-    
-    # Reset to seed data
-    with LOCK:
-        new_data = seed_data()
-        DATA.clear()
-        DATA.update(new_data)
-        # Clear sessions and pending to ensure isolation
-        DATA["sessions"] = {}
-        DATA["pending"] = {}
-    
+def fresh_db():
+    # Each test gets an isolated in-memory SQLite database with seed data.
+    conn = db.connect(":memory:")
+    db.set_conn(conn)
+    db.seed_db(conn)
     yield
-    
-    # Restore
-    with LOCK:
-        DATA.clear()
-        DATA.update(original_data)
+    conn.close()
+    db.set_conn(None)
 
 def test_registration_and_login_flow():
     email = "test@example.com"
@@ -120,7 +104,8 @@ def test_discovery_feed():
     assert resp.status_code == 200
     body = resp.json()
     assert isinstance(body["users"], list)
-    assert body["next_cursor"] is None
+    # Seed contains 40 test users; default limit is 20, so there is a next page.
+    assert body["next_cursor"] == 20
     # Should contain some people (not seed users with no location)
     # Seed users:
     # 550e8400-e29b-41d4-a716-446655440000: lat 55.796, lon 37.622 (NEAR)
@@ -133,23 +118,23 @@ def test_discovery_feed():
     # So seed users are NOT in the feed.
     # Let's add a non-seed user to the data in our test.
     
-    with LOCK:
-        new_user_id = "test-user-id-123"
-        DATA["users"].append({
-            "user_id": new_user_id,
-            "email": "nonseed@example.com",
-            "password_hash": "...",
-            "salt": "...",
-            "name": "NonSeed",
-            "age": 25,
-            "bio": "I am not seed",
-            "is_online": True,
-            "is_seed": False,
-            "lat": 55.79,
-            "lon": 37.62,
-            "has_location": True,
-            "look": PRESETS["f1"],
-        })
+    new_user_id = "test-user-id-123"
+    db.insert_user(db.get_conn(), {
+        "user_id": new_user_id,
+        "email": "nonseed@example.com",
+        "password_hash": "...",
+        "salt": "...",
+        "name": "NonSeed",
+        "age": 25,
+        "bio": "I am not seed",
+        "is_online": True,
+        "is_seed": False,
+        "lat": 55.79,
+        "lon": 37.62,
+        "has_location": True,
+        "look": PRESETS["f1"],
+    })
+    db.get_conn().commit()
     
     resp = client.get("/api/v1/users/feed?lat=55.79&lon=37.62", headers=headers)
     assert resp.status_code == 200
@@ -170,23 +155,24 @@ def test_feed_pagination():
     headers = {"Authorization": f"Bearer {resp.json()['token']}"}
 
     # Inject 5 non-seed users with location so they appear in the feed.
-    with LOCK:
-        for i in range(5):
-            DATA["users"].append({
-                "user_id": f"pager-user-{i}",
-                "email": f"pager{i}@example.com",
-                "password_hash": "...",
-                "salt": "...",
-                "name": f"Pager{i}",
-                "age": 25,
-                "bio": "pagination test",
-                "is_online": True,
-                "is_seed": False,
-                "lat": 55.79 + i * 0.001,
-                "lon": 37.62,
-                "has_location": True,
-                "look": PRESETS["f1"],
-            })
+    conn = db.get_conn()
+    for i in range(5):
+        db.insert_user(conn, {
+            "user_id": f"pager-user-{i}",
+            "email": f"pager{i}@example.com",
+            "password_hash": "...",
+            "salt": "...",
+            "name": f"Pager{i}",
+            "age": 25,
+            "bio": "pagination test",
+            "is_online": True,
+            "is_seed": False,
+            "lat": 55.79 + i * 0.001,
+            "lon": 37.62,
+            "has_location": True,
+            "look": PRESETS["f1"],
+        })
+    conn.commit()
 
     resp = client.get("/api/v1/users/feed?lat=55.79&lon=37.62&limit=2", headers=headers)
     assert resp.status_code == 200
@@ -203,7 +189,8 @@ def test_feed_pagination():
     ).json()["users"]}
     assert not first_ids_page1 & {u["user_id"] for u in body["users"]}
 
-    resp = client.get("/api/v1/users/feed?lat=55.79&lon=37.62&limit=2&cursor=4", headers=headers)
+    # Last page: 40 seeded test users + 5 injected = 45 total.
+    resp = client.get("/api/v1/users/feed?lat=55.79&lon=37.62&limit=2&cursor=44", headers=headers)
     body = resp.json()
     assert len(body["users"]) == 1
     assert body["next_cursor"] is None
@@ -366,10 +353,10 @@ def test_reports():
     assert resp.status_code == 200
     
     # 3. Check if report was created
-    with LOCK:
-        assert len(DATA["reports"]) == 1
-        assert DATA["reports"][0]["target_user_id"] == uid2
-        assert DATA["reports"][0]["reason"] == "spam"
+    reports = db.list_reports(db.get_conn())
+    assert len(reports) == 1
+    assert reports[0]["target_user_id"] == uid2
+    assert reports[0]["reason"] == "spam"
 
 def test_health_check():
     resp = client.get("/api/v1/health")
@@ -583,5 +570,4 @@ def test_report_invalid_reason():
 
     resp = client.post(f"/api/v1/users/{uid2}/reports", json={"reason": "not-a-reason"}, headers=h1)
     assert resp.status_code == 400
-    with LOCK:
-        assert len(DATA["reports"]) == 0
+    assert len(db.list_reports(db.get_conn())) == 0

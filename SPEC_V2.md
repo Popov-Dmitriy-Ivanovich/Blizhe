@@ -4,10 +4,10 @@ This document provides a technical overview of the Blizhe project, updated to re
 
 ---
 
-## 1. Backend (server/server.py)
+## 1. Backend (server/server_v2.py)
 
 ### Overview
-A lightweight, standalone Python server using `http.server` and `threading` to facilitate local social discovery and communication for users on the same Wi-Fi network.
+A lightweight Python server built with **FastAPI** and **uvicorn** to facilitate local social discovery and communication for users on the same Wi-Fi network. State is persisted to a **SQLite** database (`server/blizhe.db`, schema and queries in `server/db.py`); on first launch an empty database is seeded with demo data.
 
 ### Core Functionality
 - **Discovery:** Proximity-based user discovery using the Haversine formula.
@@ -21,32 +21,38 @@ A lightweight, standalone Python server using `http.server` and `threading` to f
 **Base URL:** `http://<server_ip>:8765/api/v1/`  
 **Authentication:** Most endpoints require an `Authorization: Bearer <token>` header.
 
+#### Service & Health
+- `GET /health`: Returns `{"ok": true}`. No authentication required.
+
 #### Authentication & Session
 *Server-side state management is used for registration flows.*
-- `POST /register`: Initiates registration. Returns registration status and current flow state.
-- `POST /register/confirm`: Confirms registration via a 4-digit code.
-- `POST /login`: Authenticates user and returns a session token.
-- `POST /logout`: Terminates the current session.
+- `POST /register`: Initiates registration. Returns `{"confirmation_required": true}`. Rejects invalid email format (400) and duplicate emails (409).
+- `POST /register/confirm`: Confirms registration with email, password, and the fixed 4-digit code `1234`. **Returns `user_id` and session `token`** (user is logged in immediately).
+- `POST /login`: Authenticates user and returns a session `token` and `user_id`.
+- `POST /logout`: Terminates the current session. Also clears the user's stored location (`has_location=false`, `lat`/`lon` set to `null`).
 
 #### User Management
-- `GET /users/feed`: Discovers nearby users. **Returns the full consistent list of users in the current viewport/page.** Requires `lat` and `lon` query parameters.
+- `GET /users/feed`: Discovers nearby users. Requires `lat` and `lon` query parameters; supports pagination via `cursor` (default `0`) and `limit` (default `20`). Returns `{"users": [...], "next_cursor": <int|null>}`. The feed excludes seed users, users without a stored location, and blocked users; results are sorted by distance. **The endpoint also updates the caller's stored location.**
 - `GET /users/me`: Fetches current user's profile.
-- `PUT/PATCH /users/me`: Updates profile (name, age, bio).
-- `POST /users/me/location`: Updates user's current GPS coordinates.
-- `PUT /users/me/avatar`: Sets a predefined SVG avatar preset.
-- `POST /users/me/avatar`: Uploads a JPEG profile photo.
-- `GET /users/{user_id}`: Fetches profile for a specific user.
-- `POST /users/{user_id}/block`: Blocks a user. **Returns the updated `chats` and `feed` lists.**
-- `DELETE /users/{user_id}/block`: Unblocks a user. **Returns the updated `chats` and `feed` lists.**
-- `POST /users/{user_id}/reports`: Reports a user (reasons: `spam`, `insult`, `fake`, `other`).
-- `GET /users/blocked`: Lists all blocked users.
+- `PATCH /users/me`: Updates profile (name, age, bio). Returns the updated profile.
+- `POST /users/me/location`: Updates user's current GPS coordinates. Validates coordinate ranges (400 if out of range).
+- `PUT /users/me/avatar`: Sets a predefined SVG avatar preset (`f1`–`f4`, `m1`–`m4`; 400 on invalid preset). Returns the updated profile.
+- `POST /users/me/avatar`: Uploads a JPEG profile photo as the raw request body. Validated: non-empty, max 1.5 MB, must start with the JPEG magic bytes (400 otherwise). Returns the updated profile.
+- `GET /users/{user_id}`: Fetches profile for a specific user (404 if not found, **403 if the user is blocked**). Includes `distance_km` when both locations are known.
+- `POST /users/{user_id}/block`: Blocks a user. **Returns `{"ok": true, "updated_chats": [...], "updated_feed": [...]}`.**
+- `DELETE /users/{user_id}/block`: Unblocks a user. **Returns `{"ok": true, "updated_chats": [...], "updated_feed": [...]}`.** Idempotent when the user was not blocked.
+- `POST /users/{user_id}/reports`: Reports a user. Body: `reason` (one of `spam`, `insult`, `fake`, `other`; 400 otherwise) and optional `comment`.
+- `GET /users/blocked`: Lists all blocked users (both directions: users I blocked and users who blocked me).
 
 #### Messaging
-- `GET /chats`: Lists all active chat conversations for the user.
-- `POST /chats`: Starts a new chat with a `target_user_id`. **Returns the updated `chats` list.**
-- `GET /chats/{chat_id}/messages`: Retrieves chat history (paginated using `cursor`).
-- `POST /chats/{chat_id}/messages`: Sends a text message. **Returns the updated `chats` list to refresh previews.**
-- `GET /chats/{chat_id}/poll`: Polling endpoint to fetch new messages since `after_id`.
+- `GET /chats`: Lists all active chat conversations for the user. Returns `{"chats": [...], "next_cursor": null}`. Chats with blocked peers are excluded.
+- `POST /chats`: Starts a new chat with a `target_user_id`. **Returns `{"chat_id": ..., "updated_chats": [...]}`.** If a chat between the two users already exists, it is returned instead of creating a duplicate (403 if blocked, 400 for self-chat, 404 if target not found).
+- `GET /chats/{chat_id}/messages`: Retrieves chat history. Paginated via `after_id`, `before_id`, and `limit` (default `20`); returns the newest `limit` messages and a `next_cursor` pointing at the oldest message on the page (pass it as `before_id` to load older messages). **Marks incoming messages as read.**
+- `POST /chats/{chat_id}/messages`: Sends a text message (trimmed, max 2000 chars). **Returns `{"message": ..., "updated_chats": [...]}` to refresh previews.** If the peer is a seed user, an automatic demo reply arrives ~1.2 seconds later.
+- `GET /chats/{chat_id}/poll`: Polling endpoint to fetch new messages since `after_id`. Returns `{"messages": [...]}` and marks incoming messages as read.
+
+#### Static Assets
+- `GET /assets/avatar/{user_id}`: Serves the user's avatar — the uploaded JPEG photo if present, otherwise an SVG generated from the user's preset (default `f1`). No authentication required.
 
 ---
 
@@ -61,12 +67,12 @@ A modern Android application built with **Jetpack Compose** following the **MVVM
 - **State Management:** The `AppViewModel` holds state properties representing the UI state. It no longer contains business logic.
 - **"Replace-on-Change" Strategy:** The client implements a "replace-on-change" strategy. Upon receiving a response from a mutation (e.g., after sending a message or blocking a user), the client replaces its entire local list (e.g., `chats` list, `feed` list) with the fresh data provided by the backend.
 - **Simplified Logic:** 
-    - Manual list filtering, merging, and pagination management have been removed from the client.
-    - Registration flow orchestration (e.g., `awaitingCode` state) has been moved to the backend.
+    - Manual list filtering and merging have been removed from the client; the backend returns ready-to-display lists (`updated_chats`, `updated_feed`).
+    - Cursor-based pagination is still handled by the client: the feed appends pages via `cursor`/`next_cursor`, and chat history loads older messages via `before_id`.
+    - The registration flow is still two-step on the client (`register` → `confirmCode`); the backend only stores pending credentials between the two calls.
 - **Networking:** 
     - **`Backend` Interface:** Decouples UI logic from networking.
-    - **`RemoteBackend`:** Implements RESTful API calls.
-    - **`FakeBackend`:** Provides a local mock implementation for testing/demo purposes.
+    - **`RemoteBackend`:** Implements RESTful API calls (the only implementation in the app).
 
 ### Data Models
 - **`Person`**: Represents a user (ID, name, age, bio, avatar/photo, location, online status).

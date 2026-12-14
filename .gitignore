@@ -9,3 +9,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Server runtime data
+/server/blizhe.db
+/server/photos/
+__pycache__/
+.pytest_cache/
+.venv/

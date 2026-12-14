@@ -42,10 +42,10 @@ The current implementation uses a JSON file (`store.json`) for data persistence.
     - *Target Use Case:* If the app moves beyond local network deployment.
 
 ### Tasks
-- [ ] Define a proper SQL schema for Users, Chats, Messages, Blocks, and Reports.
-- [ ] Implement an ORM (e.g., SQLAlchemy) or a database abstraction layer.
-- [ ] Write a migration script to convert existing `store.json` data to the new SQL format.
-- [ ] Refactor `server/server.py` to use the new database layer.
+- [x] **Define a proper SQL schema for Users, Chats, Messages, Blocks, and Reports.**
+- [x] **Implement an ORM (e.g., SQLAlchemy) or a database abstraction layer.** (SQLite via stdlib `sqlite3`, data-access layer in `server/db.py`)
+- [x] **Write a migration script to convert existing `store.json` data to the new SQL format.** (obsolete: `store.json` removed; on first launch the server seeds demo data into an empty database)
+- [x] **Refactor `server/server.py` to use the new database layer.** (done in `server/server_v2.py`)
 
 ## Phase 2: Containerization
 Currently, the server requires a manual Python environment setup.
